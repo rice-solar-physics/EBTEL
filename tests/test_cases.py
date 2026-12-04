@@ -1,15 +1,13 @@
 import copy
 from collections import OrderedDict
-from subprocess import run
 
+import hissw
+import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 
-import numpy as np
-import matplotlib.pyplot as plt
-import hissw
 
-
-def run_idl(ebtel_idl_path, config):
+def run_idl(ebtel_idl_path, idl_executable, config):
     # Flags and keywords
     flags = []
     if 'dem' not in config or not config['dem']['use_new_method']:
@@ -49,7 +47,7 @@ def run_idl(ebtel_idl_path, config):
         'keywords': keywords,
         'return_vars': config['return_vars'],
     }
-    idl = hissw.Environment(extra_paths=[ebtel_idl_path])
+    idl = hissw.Environment(extra_paths=[ebtel_idl_path], idl_only=True, idl_home=idl_executable)
     script = """time = {{ time | force_double_precision }}
 heat = {{ heat | force_double_precision }}
 loop_length = {{ loop_length | force_double_precision }}
@@ -136,8 +134,8 @@ mulitple_returns['return_vars'] = mulitple_returns['return_vars'] + [
     varying_xs,
     mulitple_returns,
 ])
-def test_all_cases(ebtel_idl_path, show_plots, config):
-    r = run_idl(ebtel_idl_path, config)
+def test_all_cases(ebtel_idl_path, idl_executable, show_plots, config):
+    r = run_idl(ebtel_idl_path, idl_executable, config)
     for k in config['return_vars']:
         assert k in r
     if show_plots:
