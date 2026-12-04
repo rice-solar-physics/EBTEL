@@ -94,9 +94,8 @@
      ;      a shorter time step may be necessary. If there is a question, users should compare runs with
      ;      different time steps and verify that there are no significant differences in the results.
      ;   Runs much more quickly if the transition region DEM is not computed.
-     ;   Speed can be increased by increasing the minimum DEM temperature from 10^4 to, say, 10^5 K
+     ;   Speed can be increased by increasing the minimum DEM temperature from 10^4.5 to, say, 10^5 K
      ;      or by decreasing the maximum DEM temperature from 10^8.5 to, say, 10^7.5
-     ;      (search on 450 and 451).
      ;   The equilibrium base heat flux coefficient of 2/7 is appropriate for uniform heating;
      ;      a coefficient of 4/7 is more appropriate for apex heating.
      ;   To have equal amounts of thermal and nonthermal heating:  flux_nt = heat*length.
@@ -226,14 +225,15 @@
      ; Set up DEM in transition region
      if n_params() gt 12 then begin
 
-       logtdem = findgen(451)/100. + 4.
+       logtdem = findgen(401)/100. + 4.5
+       ndem = n_elements(logtdem)
        tdem = 10.^logtdem
        root_tdem = tdem^0.5
        fourth_tdem = tdem^0.25
-       dem_tr = fltarr(ntot,451)
-       dem_cor = fltarr(ntot,451)
-       rad_dem = fltarr(451)
-       demev = fltarr(ntot,451)
+       dem_tr = fltarr(ntot,ndem)
+       dem_cor = fltarr(ntot,ndem)
+       rad_dem = fltarr(ndem)
+       demev = fltarr(ntot,ndem)
        demcon = demev
        demeq = demev
        rad_ratio = fltarr(ntot)
@@ -245,7 +245,7 @@
 
        ;    Radiation in transition region
 
-       for i = 0, 450 do begin
+       for i = 0, ndem-1 do begin
          radloss, rad,tdem(i),1, rtv=rtv
          rad_dem(i)=rad
 ;         if tdem(i) le 1.e4 then begin
@@ -404,7 +404,7 @@
        if n_params() gt 12 then begin
 
          ;   Transition Region
-         if (r12_tr*t(i) gt tdem(450)) then begin
+         if (r12_tr*t(i) gt tdem(ndem-1)) then begin
            print, 'Transition region temperature outside DEM range'
            return
          endif
@@ -414,7 +414,7 @@
          else                       $
            cf = 1.e10*f
 
-         for j = 0, 450 do begin
+         for j = 0, ndem-1 do begin
            if (tdem(j) lt r12_tr*t(i)) then begin
              ;
              if not keyword_set(dem_old) then begin
@@ -473,7 +473,7 @@
            print, '***** Negative DEM;   i = ', i
            print, ' '
            if (i ne 0) then begin
-             for j = 0, 450 do dem_tr(i,j) = dem_tr(i-1,j)
+             for j = 0, ndem-1 do dem_tr(i,j) = dem_tr(i-1,j)
            endif else begin
              dem_tr(0,*) = 0.  ; to avoid problems at start of run with saturated heat flux
            endelse
@@ -482,13 +482,13 @@
          ;   Corona   (EM distributed uniformly over temperture interval [t_min, t_max])
          t_max = max([t(i)/r2, 1.1e4])
          t_min = max([t(i)*(2. - 1/r2), 1.e4])
-         j_max = fix((alog10(t_max) - 4.0)*100)
-         j_min = fix((alog10(t_min) - 4.0)*100)
+         j_max = fix((alog10(t_max) - 4.5)*100)
+         j_min = max([fix((alog10(t_min) - 4.5)*100), 0])
 
          em = 2.*n(i)*n(i)*length            ; factor of 2 for both legs
 
          ;         dem0 = em/(t_max - t_min)
-         delta_t = 10.^4*(10.^((j_max+0.5)/100.)    $
+         delta_t = 10.^4.5*(10.^((j_max+0.5)/100.)    $
            - 10.^((j_min-0.5)/100.))
          dem0 = em/delta_t
 
@@ -499,7 +499,7 @@
          if n_params() gt 11 then begin
            rad_loss = 0.
 
-           for j = 0, 450 do begin
+           for j = 0, ndem-1 do begin
              if (tdem(j) lt r12_tr*t(i)) then $
                rad_loss = rad_loss + dem_tr(i,j)*rad_dem(j)*tdem(j)*0.01*2.3  ; 2.3=ln(10)
 
@@ -516,6 +516,9 @@
      endfor
 
      v = r4*v
+     ;fill in the last entry of the C1 parameter
+     calc_c1, t(ntot-1), n(ntot-1), length, rad, r3
+     c11(ntot-1) = r3
 
      if n_params() gt 12 then begin
        dem_tr(ntot-1,*) = dem_tr(ntot-2,*)
